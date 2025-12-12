@@ -24,5 +24,5 @@ export EuropeanLongstaffSchwartz
 export EuropeanLaguerreLSM, EuropeanChebyshevLSM
 export EuropeanPowerLSM, EuropeanHermiteLSM
 export validate_american_option_price
-
+export ArithmeticAsianCall, ArithmeticAsianPut, AsianOption
 end # module Prezo

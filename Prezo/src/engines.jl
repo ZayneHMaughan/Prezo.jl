@@ -1404,3 +1404,98 @@ function price(option::EuropeanOption, engine::MonteCarloStratified, data::Marke
     return exp(-rate * expiry) * mean(payoffs)
 end
 
+
+"""
+Arithmetic Asian Engine
+"""
+
+function price(option::AsianOption, engine::MonteCarlo, data::MarketData; control_variate::Bool=true)
+    (; strike, expiry) = option
+    (; spot, rate, vol) = data
+    (; steps, reps) = engine
+    paths = asset_paths(engine, spot, rate, vol, expiry)
+
+    if control_variate 
+        close_geom = close_form_geom_asian(option, engine, data)
+        
+        avg_prc =[ exp(-rate * expiry) * 
+                    (payoff(option,arithmetic_average_price(paths[j, 2:end])) - 
+                    payoff(option,geometric_average_price(paths[j,2:end]))) for j in 1:size(paths,1) ]
+        payoffs = mean(avg_prc) + close_geom
+    else 
+        avg_prc = [payoff(option, arithmetic_average_price(paths[j,2:end])) for j in 1:size(paths,1)]
+        payoffs = mean(avg_prc)
+    end
+    se = std(avg_prc)/ sqrt(length(avg_prc))
+    return payoffs, se
+end
+
+function price(option::AsianOption, engine::MonteCarloAntithetic, data::MarketData; control_variate::Bool=true)
+    (; strike, expiry) = option
+    (; spot, rate, vol) = data
+    (; steps, reps) = engine
+    paths = asset_paths_antithetic(engine.steps, engine.reps, spot, rate, vol, expiry)
+    paths = paths'
+
+    if control_variate 
+        close_geom = close_form_geom_asian(option, engine, data)
+        
+        avg_prc =[ exp(-rate * expiry) * 
+                (payoff(option,arithmetic_average_price(paths[j,2:end])) -
+                 payoff(option,geometric_average_price(paths[j,2:end]))) for j in 1:size(paths,2)]
+        payoffs = mean(avg_prc) + close_geom
+        
+    else 
+        avg_prc = [payoff(option, arithmetic_average_price(paths[j,2:end])) for j in 1:size(paths,2)]
+        payoffs = mean(avg_prc)
+        
+    end
+    se = std(avg_prc)/ sqrt(length(avg_prc))
+    return payoffs, se
+end
+
+function close_form_geom_asian(option::AsianOption, engine::MonteCarlo, data::MarketData)
+    (; strike, expiry) = option
+    (; spot, rate, vol, div) = data
+    (; steps, reps) = engine
+
+   dt = expiry / steps 
+   t = (1:steps) .* dt 
+   mean_m = log(spot) + (rate - div - 0.5 * vol^2) * mean(t)
+
+   sum_min = 0.0
+   for i in 1:steps, j in 1:steps 
+        sum_min += min(t[i], t[j])
+   end
+   var_m = vol^2 * sum_min / (2 * steps^2)
+   sqrtv = sqrt(var_m)
+   d2 = (mean_m - log(strike)) /sqrtv
+   d1 = (mean_m -log(strike) + var_m) / sqrtv
+
+   nd = cdf.(Normal(), (d1,d2))
+   exp(-rate * expiry) * (exp(mean_m + 0.5 * var_m) * nd[1]- strike * nd[2])
+
+end
+
+function close_form_geom_asian(option::AsianOption, engine::MonteCarloAntithetic, data::MarketData)
+    (; strike, expiry) = option
+    (; spot, rate, vol, div) = data
+    (; steps, reps) = engine
+
+   dt = expiry / steps 
+   t = (1:steps) .* dt 
+   mean_m = log(spot) + (rate - div - 0.5 * vol^2) * mean(t)
+
+   sum_min = 0.0
+   for i in 1:steps, j in 1:steps 
+        sum_min += min(t[i], t[j])
+   end
+   var_m = vol^2 * sum_min / (2 * steps^2)
+   sqrtv = sqrt(var_m)
+   d2 = (mean_m - log(strike)) /sqrtv
+   d1 = (mean_m -log(strike) + var_m) / sqrtv
+
+   nd = cdf.(Normal(), (d1,d2))
+   exp(-rate * expiry) * (exp(mean_m + 0.5 * var_m) * nd[1]- strike * nd[2])
+
+end

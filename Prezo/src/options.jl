@@ -188,4 +188,54 @@ Base.broadcastable(x::AmericanPut) = Ref(x)
 
 function payoff(option::AmericanPut, spot)
     return max(0.0, option.strike - spot)
+end 
+
+""" 
+Create Asian Options
+
+"""
+abstract type AsianOption <: VanillaOption end 
+
+struct ArithmeticAsianCall <: AsianOption 
+    strike::AbstractFloat
+    expiry::AbstractFloat 
 end
+
+struct ArithmeticAsianPut <: AsianOption 
+    strike::AbstractFloat
+    expiry::AbstractFloat 
+end
+struct GeometricAsianCall <: AsianOption 
+    strike::AbstractFloat
+    expiry::AbstractFloat 
+end
+
+struct GeometricAsianPut <: AsianOption 
+    strike::AbstractFloat
+    expiry::AbstractFloat 
+end
+
+Base.broadcastable(x::ArithmeticAsianCall) = Ref(x)
+Base.broadcastable(x::ArithmeticAsianPut) = Ref(x)
+
+function arithmetic_average_price(prices::Vector{Float64})
+    return sum(prices) / length(prices)
+end
+
+function geometric_average_price(prices::Vector{Float64})
+   return prod(prices)^(1/length(prices))
+end
+
+function payoff(option::ArithmeticAsianCall, average_price)
+    return max(0.0, average_price - option.strike)
+end 
+function payoff(option::ArithmeticAsianPut, average_price)
+    return max(0.0, option.strike - average_price)
+end 
+
+function payoff(option::GeometricAsianCall, average_price)
+    return max(0.0, average_price - option.strike)
+end 
+function payoff(option::GeometricAsianPut, average_price)
+    return max(0.0, option.strike - average_price)
+end 
